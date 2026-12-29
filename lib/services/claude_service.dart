@@ -400,7 +400,7 @@ Regeln:
 
   Future<List<Map<String, dynamic>>> _fetchOrderTrainingData() async {
     try {
-      final orders = await orderRepository.watchOrders().first;
+      final orders = await orderRepository.getOrders();
       final relevant = orders.where((o) => o.items.isNotEmpty && o.total > 0).toList();
       // Keep all for now — caller will filter to most relevant
       final limited = relevant;

@@ -81,6 +81,7 @@ class OrdersOverviewView extends StatefulWidget {
   const OrdersOverviewView({
     super.key,
     required this.orders,
+    this.complete = true,
     this.error,
     required this.onRetry,
     required this.now,
@@ -94,6 +95,10 @@ class OrdersOverviewView extends StatefulWidget {
   });
 
   final List<SavedOrder>? orders;
+
+  /// False while only the newest orders are loaded: counts and the next
+  /// appointment stay hidden until they are reliable.
+  final bool complete;
   final Object? error;
   final VoidCallback onRetry;
   final DateTime now;
@@ -174,7 +179,9 @@ class _OrdersOverviewViewState extends State<OrdersOverviewView> {
         query: _query,
         filter: _filter,
       );
-      final next = _query.isEmpty ? nextAppointment(orders, widget.now) : null;
+      final next = _query.isEmpty && widget.complete
+          ? nextAppointment(orders, widget.now)
+          : null;
       content = [
         if (next != null)
           SliverPadding(
@@ -195,7 +202,11 @@ class _OrdersOverviewViewState extends State<OrdersOverviewView> {
               onChanged: (f) => setState(() => _filter = f),
               options: [
                 for (final f in OrderStatusFilter.values)
-                  PillOption(f, _label(f), count: counts.of(f)),
+                  PillOption(
+                    f,
+                    _label(f),
+                    count: widget.complete ? counts.of(f) : null,
+                  ),
               ],
             ),
           ),
@@ -211,6 +222,8 @@ class _OrdersOverviewViewState extends State<OrdersOverviewView> {
                   child: Text(
                     _query.isNotEmpty
                         ? '${visible.length} ${'orders.search_results'.tr()}'
+                        : !widget.complete
+                        ? 'orders.order_count'.tr()
                         // Counts cover all orders; the list only the latest.
                         : counts.of(_filter) > visible.length
                         ? 'orders.latest_of'.plural(
@@ -234,7 +247,12 @@ class _OrdersOverviewViewState extends State<OrdersOverviewView> {
             ),
           ),
         ),
-        if (visible.isEmpty)
+        if (visible.isEmpty && !widget.complete)
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: LoadingState(),
+          )
+        else if (visible.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: _query.isNotEmpty

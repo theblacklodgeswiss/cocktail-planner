@@ -116,7 +116,7 @@ class _ExcelImportDialogState extends State<ExcelImportDialog> {
       final catalog = await adminRepository.getMaterialsWithIds(
         isFixedValue: false,
       );
-      final locations = await stockRepository.watchLocations().first;
+      final locations = await stockRepository.getLocations();
       if (!mounted) return;
       _catalog = [for (final m in catalog) (m.id, m.item)];
       _locations = locations;

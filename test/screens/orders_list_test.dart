@@ -157,8 +157,10 @@ OrdersOverviewView overview({
   void Function(SavedOrder)? onOpen,
   VoidCallback? onOpenArchive,
   int pendingCount = 0,
+  bool complete = true,
 }) => OrdersOverviewView(
   orders: orders,
+  complete: complete,
   error: error,
   onRetry: onRetry ?? () {},
   now: now,
@@ -204,6 +206,19 @@ void main() {
       expect(find.text('Hochzeit Meier'), findsOneWidget);
       expect(find.text('Sommerfest'), findsOneWidget);
       expect(find.text('Geburtstag'), findsNothing);
+    });
+
+    testWidgets('incomplete list: orders without counts or next appointment', (
+      tester,
+    ) async {
+      phone(tester);
+      await pumpApp(tester, app(overview(orders: sample, complete: false)));
+      expect(find.widgetWithText(OrderCard, 'Hochzeit Meier'), findsOneWidget);
+      expect(find.text('Alle'), findsOneWidget);
+      expect(find.byType(NextAppointmentHero), findsNothing);
+      // Nothing matches yet: still loading, not "no orders".
+      await pumpApp(tester, app(overview(orders: [], complete: false)));
+      expect(find.byType(LoadingState), findsOneWidget);
     });
 
     testWidgets('selecting a pill filters the list', (tester) async {

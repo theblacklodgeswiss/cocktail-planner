@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import 'package:cocktail_planer/data/firestore_service.dart';
+import 'package:cocktail_planer/data/order_feed.dart';
 import 'package:cocktail_planer/data/order_repository.dart';
 import 'package:cocktail_planer/models/app_role.dart';
-import 'package:cocktail_planer/models/order.dart';
 import 'package:cocktail_planer/services/auth_service.dart';
 import 'package:cocktail_planer/services/microsoft_graph_service.dart';
 import 'package:cocktail_planer/ui/tokens.dart';
@@ -32,8 +34,7 @@ class OrdersOverviewScreen extends StatefulWidget {
 }
 
 class _OrdersOverviewScreenState extends State<OrdersOverviewScreen> {
-  Stream<List<SavedOrder>>? _orders;
-  Stream<List<SavedOrder>>? _pending;
+  Stream<OrdersFeed>? _orders;
 
   @override
   void initState() {
@@ -46,35 +47,48 @@ class _OrdersOverviewScreenState extends State<OrdersOverviewScreen> {
     });
   }
 
-  /// (Re)subscribes; also the retry after a stream error.
   void _subscribe() {
-    // No year filter - always fetch all orders, sorted by createdAt desc.
-    _orders = orderRepository.watchOrders();
-    _pending = orderRepository.watchPendingOrders();
+    _orders = orderRepository.watchOrdersFeed().map((feed) {
+      // Reads and writes only the server state; see the method.
+      if (feed.complete) {
+        unawaited(orderRepository.declineExpiredQuotes(feed.orders));
+      }
+      return feed;
+    });
+  }
+
+  Future<void> _retry() async {
+    setState(() => _orders = null);
+    // Repeats a failed connection test before subscribing again.
+    await firestoreService.availabilityKnown;
+    if (mounted) setState(_subscribe);
   }
 
   @override
   Widget build(BuildContext context) {
     return RoleProtectedScreen(
       minimumRole: AppRole.employee,
-      child: StreamBuilder<List<SavedOrder>>(
-        stream: _pending,
-        builder: (context, pending) => StreamBuilder<List<SavedOrder>>(
-          stream: _orders,
-          builder: (context, snapshot) => OrdersOverviewView(
-            orders: snapshot.data,
+      child: StreamBuilder<OrdersFeed>(
+        stream: _orders,
+        builder: (context, snapshot) {
+          final feed = snapshot.data;
+          final complete = feed?.complete ?? false;
+          return OrdersOverviewView(
+            // Pending orders (total == 0) have their own page.
+            orders: feed?.orders.where((o) => o.total > 0).toList(),
+            complete: complete,
             error: snapshot.error,
-            onRetry: () => setState(_subscribe),
+            onRetry: _retry,
             now: DateTime.now(),
             initialFilter: statusFilterFromQuery(widget.initialStatus),
             filterNonce: widget.filterNonce,
-            pendingCount: pending.data?.length ?? 0,
+            pendingCount: complete ? dashboardCounts(feed!.orders).pending : 0,
             actions: _actions(context),
             onOpen: (order) => showOrderDetails(context, order),
             onOpenPending: () => context.push('/orders/pending'),
             onOpenArchive: () => context.push('/orders/years'),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

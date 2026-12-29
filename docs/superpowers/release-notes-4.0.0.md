@@ -52,3 +52,9 @@
 
 - Umsatz und Durchschnitt in den Kennzahlen rechnen mit dem Angebotspreis statt mit dem Einkaufslisten-Betrag.
 - Angebot teilen: neuer Button "Nur PDF-Datei teilen" öffnet das Teilen-Menü des Handys mit der PDF-Datei (z. B. für WhatsApp).
+
+## 4.0.8
+
+- Aufträge laden schneller: ab dem zweiten Öffnen sind sie sofort da, die neuesten kommen zuerst.
+- Klappt das Laden nicht, erscheint eine Meldung mit "Erneut versuchen" statt eines endlosen Ladekreises.
+- Offene Angebote werden nach dem Eventdatum automatisch auf "Abgelehnt" gestellt (Grund: "Datum abgelaufen").
