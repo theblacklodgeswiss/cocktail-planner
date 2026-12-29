@@ -6,6 +6,7 @@ import 'package:cocktail_planer/utils/currency.dart';
 import 'package:cocktail_planer/services/auth_service.dart';
 import 'package:flutter/foundation.dart';
 import 'firestore_service.dart';
+import 'order_feed.dart';
 
 /// Repository for order operations.
 class OrderRepository {
@@ -374,8 +375,8 @@ class OrderRepository {
       '📡 watchOrders called - Firestore available: ${firestoreService.isAvailable}, year: $year, includePending: $includePending',
     );
     if (!firestoreService.isAvailable) {
-      debugPrint('⚠️ Firestore not available, returning empty stream');
-      return Stream.value([]);
+      debugPrint('⚠️ Firestore not available');
+      return Stream.error(const OrdersOfflineException());
     }
 
     debugPrint('🔍 Querying orders collection...');
@@ -415,9 +416,71 @@ class OrderRepository {
           return orders;
         })
         .handleError((e) {
+          // Rethrow: a swallowed error leaves the screen loading forever.
           debugPrint('❌ Failed to watch orders: $e');
-          return <SavedOrder>[];
+          throw e;
         });
+  }
+
+  /// Newest orders loaded first by [watchOrdersFeed].
+  static const _recentLimit = 20;
+
+  /// Orders for the staff list including pending ones: the newest first, then
+  /// all of them (see [stagedOrdersFeed]).
+  Stream<OrdersFeed> watchOrdersFeed() {
+    if (!firestoreService.isAvailable) {
+      return Stream.error(const OrdersOfflineException());
+    }
+    final query = firestoreService.ordersCollection.orderBy(
+      'createdAt',
+      descending: true,
+    );
+    // Metadata changes tell when a cached list was confirmed by the server.
+    Stream<OrdersSnapshot> watch(Query<Map<String, dynamic>> q) => q
+        .snapshots(includeMetadataChanges: true)
+        .map(
+          (s) => OrdersSnapshot([
+            for (final doc in s.docs)
+              SavedOrder.fromFirestore(doc.id, doc.data()),
+          ], fromCache: s.metadata.isFromCache),
+        );
+    return stagedOrdersFeed(
+      recent: () => watch(query.limit(_recentLimit)),
+      all: () => watch(query),
+    );
+  }
+
+  final _expiring = <String>{};
+
+  /// Declines the open offers in [orders] whose event day has passed (see
+  /// [isExpiredQuote]). Each order is checked again on the server inside a
+  /// transaction, so an answer or a new date saved meanwhile is kept.
+  Future<void> declineExpiredQuotes(List<SavedOrder> orders) async {
+    final now = DateTime.now();
+    for (final order in orders.where((o) => isExpiredQuote(o, now)).toList()) {
+      if (!_expiring.add(order.id)) continue;
+      try {
+        final ref = firestoreService.ordersCollection.doc(order.id);
+        await firestoreService.firestore.runTransaction((tx) async {
+          final doc = await tx.get(ref);
+          final data = doc.data();
+          if (data == null) return;
+          final current = SavedOrder.fromFirestore(doc.id, data);
+          if (!isExpiredQuote(current, now)) return;
+          tx.update(ref, {
+            'status': OrderStatus.declined.value,
+            'statusUpdatedAt': FieldValue.serverTimestamp(),
+            if (current.declineReason.isEmpty)
+              'declineReason': expiredDeclineReason,
+          });
+        });
+      } catch (e) {
+        debugPrint('Failed to decline expired offer: ${_formatError(e)}');
+      } finally {
+        // The next snapshot retries what failed.
+        _expiring.remove(order.id);
+      }
+    }
   }
 
   /// Watch orders owned by [userId], sorted by createdAt descending. Unlike
@@ -466,7 +529,7 @@ class OrderRepository {
   /// Watch pending orders (total == 0 and not dismissed) across all years.
   Stream<List<SavedOrder>> watchPendingOrders() {
     if (!firestoreService.isAvailable) {
-      return Stream.value([]);
+      return Stream.error(const OrdersOfflineException());
     }
 
     return firestoreService.ordersCollection
@@ -480,7 +543,7 @@ class OrderRepository {
         })
         .handleError((e) {
           debugPrint('Failed to watch pending orders: $e');
-          return <SavedOrder>[];
+          throw e;
         });
   }
 

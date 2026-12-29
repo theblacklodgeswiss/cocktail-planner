@@ -49,7 +49,7 @@ class OfferPdfGenerator {
     // One-shot catalog snapshot, to resolve any new-style composite
     // "serviceId:variantId" entries in offer.additionalServices - see
     // resolveAdditionalServiceLabel. Legacy bare-ID entries are unaffected.
-    final catalog = await additionalServiceRepository.watchServices().first;
+    final catalog = await additionalServiceRepository.getServices();
 
     // Load Unicode-compatible fonts
     final fontRegular = await PdfGoogleFonts.notoSansRegular();

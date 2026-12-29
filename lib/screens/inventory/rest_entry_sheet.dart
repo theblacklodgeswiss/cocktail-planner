@@ -92,10 +92,10 @@ Future<List<(String, MaterialItem)>> _defaultLoadCatalog() async => [
 ];
 
 Future<List<StorageLocation>> _defaultLoadLocations() =>
-    stockRepository.watchLocations().first;
+    stockRepository.getLocations();
 
 Future<List<StockEntry>> _defaultLoadStock() =>
-    stockRepository.watchStock().first;
+    stockRepository.getStock();
 
 Future<void> _defaultApplyMovement({
   required String materialId,

@@ -5,6 +5,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import '../data/local_cache.dart';
 import '../models/app_role.dart';
 import '../models/employee.dart';
 
@@ -300,6 +301,8 @@ class AuthService {
         await _google.signOut();
       }
       await _firebaseAuth.signOut();
+      // The next person on this device must not find the orders in the cache.
+      await requestLocalCacheClear();
     } catch (e) {
       debugPrint('Sign-out failed: $e');
       rethrow;

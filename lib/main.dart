@@ -10,6 +10,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'app.dart';
 import 'data/firestore_service.dart';
+import 'data/local_cache.dart';
 import 'data/settings_repository.dart';
 import 'firebase_options_dev.dart' as dev;
 import 'firebase_options_prod.dart' as prod;
@@ -71,9 +72,17 @@ Future<void> main() async {
     // buffered (some iOS Safari, proxy or VPN setups) and fall back to long
     // polling instead of hanging until the request times out ('keine
     // Antwort vom Server'). Must be set before the first Firestore use.
+    //
+    // The persistent cache shows known data right after a restart while the
+    // server only sends the changes. It is deleted after a sign-out (see
+    // local_cache.dart); if the browser offers no storage, Firestore falls
+    // back to memory by itself.
     FirebaseFirestore.instance.settings = const Settings(
+      persistenceEnabled: true,
       webExperimentalAutoDetectLongPolling: true,
     );
+
+    await clearLocalCacheIfRequested();
 
     // Initialize Auth Service with environment specific client ID
     authService.initialize(googleClientId: googleClientId);

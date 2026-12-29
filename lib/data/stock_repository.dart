@@ -164,14 +164,21 @@ class StockRepository {
     return _locations
         .orderBy('name')
         .snapshots()
-        .map(
-          (snap) => parseTolerant(
-            _docs(snap),
-            StorageLocation.fromMap,
-            collection: 'storageLocations',
-          ),
-        );
+        .map(_parseLocations);
   }
+
+  /// One-shot fetch from the server. Unlike `watchLocations().first` it never
+  /// returns outdated cached data while online.
+  Future<List<StorageLocation>> getLocations() async =>
+      _parseLocations(await _locations.orderBy('name').get());
+
+  List<StorageLocation> _parseLocations(
+    QuerySnapshot<Map<String, dynamic>> snap,
+  ) => parseTolerant(
+    _docs(snap),
+    StorageLocation.fromMap,
+    collection: 'storageLocations',
+  );
 
   Future<StorageLocation> createLocation(
     String name, {
@@ -233,14 +240,18 @@ class StockRepository {
   }
 
   Stream<List<StockEntry>> watchStock() {
-    return _stock.snapshots().map(
-      (snap) => parseTolerant(
+    return _stock.snapshots().map(_parseStock);
+  }
+
+  /// One-shot fetch from the server, see [getLocations].
+  Future<List<StockEntry>> getStock() async => _parseStock(await _stock.get());
+
+  List<StockEntry> _parseStock(QuerySnapshot<Map<String, dynamic>> snap) =>
+      parseTolerant(
         _docs(snap),
         StockEntry.fromMap,
         collection: 'stockEntries',
-      ),
-    );
-  }
+      );
 
   /// Changes a quantity by [delta] in one transaction. The quantity never
   /// drops below 0; the logged movement holds the delta actually applied.

@@ -21,18 +21,30 @@ class AdditionalServiceRepository {
     // Sort locally to handle docs without sortOrder field.
     return _collection
         .snapshots()
-        .map((s) {
-          final services = s.docs
-              .map((d) => AdditionalService.fromFirestore(d.id, d.data()))
-              .toList();
-          services.sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-          return services;
-        })
+        .map(_parse)
         .handleError((e) {
       debugPrint('Failed to watch additional services: $e');
       return <AdditionalService>[];
     });
   }
+
+  /// One-shot fetch from the server. Unlike `watchServices().first` it never
+  /// returns an outdated cached list while online.
+  Future<List<AdditionalService>> getServices() async {
+    if (!firestoreService.isAvailable) return [];
+    try {
+      return _parse(await _collection.get());
+    } catch (e) {
+      debugPrint('Failed to load additional services: $e');
+      return [];
+    }
+  }
+
+  List<AdditionalService> _parse(QuerySnapshot<Map<String, dynamic>> s) =>
+      s.docs
+          .map((d) => AdditionalService.fromFirestore(d.id, d.data()))
+          .toList()
+        ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
   Future<int> _getNextSortOrder() async {
     try {

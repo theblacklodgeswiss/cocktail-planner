@@ -438,3 +438,18 @@ class SavedOrder {
     'restRecorded': restRecorded,
   };
 }
+
+/// Stored as decline reason when an offer expires.
+const expiredDeclineReason = 'Datum abgelaufen';
+
+/// An open offer (with a price) whose event day is before today. It counts as
+/// open until the end of the event day; pending requests without a price are
+/// not offers yet.
+bool isExpiredQuote(SavedOrder o, DateTime now) =>
+    o.status == OrderStatus.quote &&
+    o.total > 0 &&
+    DateTime(
+      o.date.year,
+      o.date.month,
+      o.date.day,
+    ).isBefore(DateTime(now.year, now.month, now.day));

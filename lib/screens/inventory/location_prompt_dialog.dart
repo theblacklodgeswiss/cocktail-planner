@@ -77,7 +77,7 @@ Future<StorageLocation?> _ensure(BuildContext context) async {
   final declined = <String>{};
   List<StorageLocation> all = const [];
   try {
-    all = await stockRepository.watchLocations().first;
+    all = await stockRepository.getLocations();
   } catch (_) {}
   if (!context.mounted) return null;
   // Offer an ownerless location named like the user before asking for a name.
